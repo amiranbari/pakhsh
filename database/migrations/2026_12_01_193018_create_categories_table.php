@@ -1,3 +1,4 @@
+
 <?php
 
 use Illuminate\Database\Migrations\Migration;
@@ -12,17 +13,36 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('categories', function (Blueprint $table) {
-            $table->string('id', 80)->primary();
+            $table->string('id', 80);
+
             $table->string('name', 120);
+
             $table->string('parent_id', 80)->nullable()->index();
             $table->string('brand_id', 80)->nullable()->index();
             $table->string('image_id', 80)->nullable()->index();
+
             $table->unsignedInteger('position')->default(0)->index();
+
             $table->timestamps();
 
-            $table->foreign('parent_id')->references('id')->on('categories')->restrictOnDelete();
-            $table->foreign('brand_id')->references('id')->on('brands')->restrictOnDelete();
-            $table->foreign('image_id')->references('id')->on('images')->restrictOnDelete();
+            // Explicitly create the primary key before foreign keys.
+            $table->primary('id');
+
+            // Foreign keys
+            $table->foreign('parent_id')
+                ->references('id')
+                ->on('categories')
+                ->restrictOnDelete();
+
+            $table->foreign('brand_id')
+                ->references('id')
+                ->on('brands')
+                ->restrictOnDelete();
+
+            $table->foreign('image_id')
+                ->references('id')
+                ->on('images')
+                ->restrictOnDelete();
         });
     }
 
