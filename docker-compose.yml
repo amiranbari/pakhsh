@@ -16,9 +16,17 @@ services:
             - pakhsh_storage:/var/www/html/storage
             - pakhsh_bootstrap_cache:/var/www/html/bootstrap/cache
 
+        networks:
+            - shared_network
+
 volumes:
     pakhsh_storage:
         name: pakhsh_laravel_storage
 
     pakhsh_bootstrap_cache:
         name: pakhsh_laravel_bootstrap_cache
+
+networks:
+    shared_network:
+        external: true
+        name: lovender-market_lovender_network
