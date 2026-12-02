@@ -3,7 +3,10 @@ name: pakhsh
 
 services:
     pakhsh-app:
-        image: php:8.4-fpm
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: pakhsh-php:8.4
         container_name: pakhsh-app
         restart: unless-stopped
         working_dir: /var/www/html
