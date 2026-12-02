@@ -12,3 +12,5 @@ docker compose exec pakhsh-app php artisan storage:link
 
 docker compose exec pakhsh-app php artisan config:cache
 
+
+

@@ -16,6 +16,7 @@ class ImageController extends Controller
 {
     public function store(StoreImageRequest $request, ImageStorageService $images): RedirectResponse
     {
+        dd("ok");
         $recordId = $request->validated('record_id');
         $recordId = is_string($recordId) && $recordId !== '' ? $recordId : null;
 
