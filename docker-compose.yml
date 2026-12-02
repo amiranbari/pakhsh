@@ -1,0 +1,24 @@
+
+name: pakhsh
+
+services:
+    pakhsh-app:
+        image: pakhsh-php:8.4
+        container_name: pakhsh-app
+        restart: unless-stopped
+        working_dir: /var/www/html
+
+        expose:
+            - "9000"
+
+        volumes:
+            - ./:/var/www/html
+            - pakhsh_storage:/var/www/html/storage
+            - pakhsh_bootstrap_cache:/var/www/html/bootstrap/cache
+
+volumes:
+    pakhsh_storage:
+        name: pakhsh_laravel_storage
+
+    pakhsh_bootstrap_cache:
+        name: pakhsh_laravel_bootstrap_cache
