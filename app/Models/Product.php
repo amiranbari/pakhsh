@@ -25,6 +25,7 @@ class Product extends Model
         'description',
         'sample',
         'is_active',
+        'is_available',
         'position',
     ];
 
@@ -37,6 +38,7 @@ class Product extends Model
             'code' => 'string',
             'sample' => 'boolean',
             'is_active' => 'boolean',
+            'is_available' => 'boolean',
             'position' => 'integer',
         ];
     }

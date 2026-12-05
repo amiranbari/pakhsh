@@ -133,15 +133,20 @@
                       <div class="record-text">
                         <strong>
                           {{ $item['name'] }}
-                          @if ($section === AdminSection::Products && ! ($item['active'] ?? true))
-                            <span class="status-badge inactive">غیرفعال</span>
+                          @if ($section === AdminSection::Products)
+                            @if (! ($item['active'] ?? true))
+                              <span class="status-badge inactive">غیرفعال</span>
+                            @endif
+                            @if (! ($item['available'] ?? true))
+                              <span class="status-badge unavailable">ناموجود</span>
+                            @endif
                           @endif
                         </strong>
                         @if (! empty($subtitles[$id]))
                           <small>{{ $subtitles[$id] }}</small>
                         @endif
                       </div>
-                      <x-record-actions :section="$section->value" :id="(string) $id" :name="$item['name']" :active="$item['active'] ?? true" :selected="(string) $id === $edit" />
+                      <x-record-actions :section="$section->value" :id="(string) $id" :name="$item['name']" :available="$item['available'] ?? true" :selected="(string) $id === $edit" />
                     </li>
                   @endforeach
                 </ul>
@@ -188,7 +193,7 @@
                   @if ($section === AdminSection::Products)
                     <label for="code">کد محصول</label>
                     <input id="code" name="code" maxlength="80" value="{{ $record['code'] ?? '' }}" dir="ltr">
-                    <small>کد محصول برای ورود اکسل و غیرفعال‌سازی خودکار محصولات استفاده می‌شود.</small>
+                    <small>کد محصول برای ورود اکسل و علامت‌گذاری خودکار محصولات ناموجود استفاده می‌شود.</small>
 
                     <div class="field-pair">
                       <div>
@@ -250,9 +255,39 @@
                         <a href="{{ $distributionUrl }}" target="_blank" rel="noopener">باز کردن کاتالوگ</a>
                       </div>
                     @endif
-                    <label for="intro">معرفی مجموعه</label>
+                    <label for="intro">معرفی پخش</label>
                     <textarea id="intro" name="intro" rows="5" maxlength="3000" placeholder="متن معرفی این پخش">{{ $record['intro'] ?? '' }}</textarea>
                     <small>این متن در صفحهٔ اختصاصی پخش نمایش داده می‌شود و توضیحات سئوی همان صفحه را می‌سازد.</small>
+                    <div class="field-pair">
+                      <div>
+                        <label for="name_en">نام لاتین</label>
+                        <input id="name_en" name="name_en" maxlength="120" dir="ltr" value="{{ $record['name_en'] ?? '' }}" placeholder="مثلاً SABZEVAR">
+                        <small>تیتر بزرگ پس‌زمینهٔ صفحهٔ اول همین پخش.</small>
+                      </div>
+                      <div>
+                        <label for="theme">نوع صفحهٔ اول</label>
+                        <select id="theme" name="theme">
+                          <option value="logo" @selected(($record['theme'] ?? 'logo') !== 'cover')>لوگومحور</option>
+                          <option value="cover" @selected(($record['theme'] ?? 'logo') === 'cover')>تصویر پس‌زمینه</option>
+                        </select>
+                        <small>در حالت تصویر پس‌زمینه، کاور انتخاب‌شده تمام پهنای صفحهٔ اول را پر می‌کند.</small>
+                      </div>
+                      <div>
+                        <label for="accent">رنگ تأکیدی</label>
+                        <input id="accent" name="accent" maxlength="7" dir="ltr" pattern="#[0-9a-fA-F]{6}" value="{{ $record['accent'] ?? '' }}" placeholder="#e8c993">
+                        <small>کد رنگ شش‌رقمی؛ خالی بماند رنگ پیش‌فرض سایت استفاده می‌شود.</small>
+                      </div>
+                    </div>
+                    <div class="photo-field">
+                      <input type="hidden" name="cover" id="cover" value="{{ $record['cover'] ?? '' }}">
+                      <div id="cover-preview"><x-thumb :image="$selectedCover" /></div>
+                      <div>
+                        <span id="cover-name">{{ $selectedCover['label'] ?? 'تصویر پس‌زمینه‌ای انتخاب نشده است' }}</span>
+                        <button type="button" data-media-target="cover" data-media-preview="cover-preview" data-media-name="cover-name" data-media-empty="تصویر پس‌زمینه‌ای انتخاب نشده است" aria-haspopup="dialog">انتخاب تصویر پس‌زمینه</button>
+                        <button type="button" data-media-clear="cover" data-media-preview="cover-preview" data-media-name="cover-name" data-media-empty="تصویر پس‌زمینه‌ای انتخاب نشده است" @if (! $selectedCover) hidden @endif>برداشتن تصویر پس‌زمینه</button>
+                      </div>
+                    </div>
+                    <small>تصویر پس‌زمینه بهتر است افقی و بزرگ باشد (تا ۱۶۰۰ پیکسل).</small>
                     <fieldset class="brand-checks">
                       <legend>برندهای این پخش</legend>
                       @foreach ($state['brands'] as $id => $brand)

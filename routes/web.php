@@ -44,14 +44,14 @@ Route::get('/distribution/{distributor}', [CatalogueController::class, 'distribu
     ->middleware('throttle:public-pages')
     ->name('distribution.show');
 
-Route::get('/catalogue-feed.js', [CatalogueController::class, 'feed'])
-    ->withoutMiddleware($stateless)
-    ->middleware('throttle:public-feed')
-    ->name('catalogue.feed');
 Route::get('/catalogue-feed.php', [CatalogueController::class, 'feed'])
     ->withoutMiddleware($stateless)
     ->middleware('throttle:public-feed')
-    ->name('catalogue.feed.legacy');
+    ->name('catalogue.feed');
+Route::get('/catalogue-feed.js', [CatalogueController::class, 'feed'])
+    ->withoutMiddleware($stateless)
+    ->middleware('throttle:public-feed')
+    ->name('catalogue.feed.script');
 
 Route::prefix('admin')->name('admin.')->middleware('throttle:admin')->group(function (): void {
     Route::get('/', [DashboardController::class, 'index'])->name('index');

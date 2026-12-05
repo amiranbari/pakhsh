@@ -183,6 +183,7 @@ if (smsForm) {
 
 const picker = document.getElementById('media-picker');
 const uploadStatus = document.getElementById('upload-status');
+let photoTarget = 'image';
 if (uploadStatus && typeof uploadStatus.showModal === 'function') {
   const photo = document.getElementById('photo');
   const form = photo.form;
@@ -256,9 +257,13 @@ if (picker) {
   const clear = document.getElementById('clear-photo');
 
   if (pickPhoto && image) {
-    pickPhoto.addEventListener('click', () => picker.showModal());
+    pickPhoto.addEventListener('click', () => {
+      photoTarget = 'image';
+      picker.showModal();
+    });
     for (const choice of picker.querySelectorAll('[data-image]')) {
       choice.addEventListener('click', () => {
+        if (photoTarget !== 'image') return;
         image.value = choice.dataset.image;
         preview.replaceChildren(choice.firstElementChild.cloneNode(true));
         name.textContent = choice.dataset.name;
@@ -267,6 +272,7 @@ if (picker) {
       });
     }
     clear?.addEventListener('click', () => {
+      if (photoTarget !== 'image') return;
       image.value = '';
       const placeholder = document.createElement('span');
       placeholder.className = 'thumb empty-thumb';
@@ -295,7 +301,8 @@ if (picker) {
         placeholder.setAttribute('aria-hidden', 'true');
         box.replaceChildren(placeholder);
       }
-      if (label) label.textContent = trigger.dataset.mediaTarget === 'site_logo' ? 'لوگویی انتخاب نشده است' : 'عکسی انتخاب نشده است';
+      if (label) label.textContent = trigger.dataset.mediaEmpty
+        || (trigger.dataset.mediaTarget === 'site_logo' ? 'لوگویی انتخاب نشده است' : 'عکسی انتخاب نشده است');
       const clearButton = document.querySelector(`[data-media-clear="${id}"]`);
       if (clearButton) clearButton.hidden = true;
     };
@@ -303,6 +310,7 @@ if (picker) {
     for (const trigger of settingsTriggers) {
       trigger.addEventListener('click', () => {
         target = trigger;
+        photoTarget = 'media';
         picker.showModal();
       });
       const clearButton = document.querySelector(`[data-media-clear="${trigger.dataset.mediaTarget}"]`);
@@ -311,7 +319,7 @@ if (picker) {
 
     for (const choice of picker.querySelectorAll('[data-image]')) {
       choice.addEventListener('click', () => {
-        if (!target) return;
+        if (!target || photoTarget !== 'media') return;
         const input = document.getElementById(target.dataset.mediaTarget);
         const box = document.getElementById(target.dataset.mediaPreview);
         const label = document.getElementById(target.dataset.mediaName);

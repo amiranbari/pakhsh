@@ -41,7 +41,7 @@ class RecordController extends Controller
     public function toggleProduct(string $product, CatalogueAdminService $admin): RedirectResponse
     {
         try {
-            $active = $admin->toggleProduct($product);
+            $available = $admin->toggleProduct($product);
         } catch (ValidationException $error) {
             throw $error;
         } catch (Throwable $error) {
@@ -52,7 +52,9 @@ class RecordController extends Controller
 
         return back()->with(
             'notice',
-            $active ? 'محصول فعال شد و در کاتالوگ نمایش داده می‌شود.' : 'محصول غیرفعال شد و از کاتالوگ پنهان شد.'
+            $available
+                ? 'محصول موجود شد و در کاتالوگ نمایش داده می‌شود.'
+                : 'محصول ناموجود شد و با برچسب «ناموجود» در کاتالوگ می‌ماند.'
         );
     }
 

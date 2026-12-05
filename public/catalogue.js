@@ -1,6 +1,6 @@
 const byId = id => document.getElementById(id);
 const catalogueRoot = document.documentElement;
-const catalogueFeedUrl = catalogueRoot.dataset.catalogueFeed || 'catalogue-feed.js';
+const catalogueFeedUrl = catalogueRoot.dataset.catalogueFeed || 'catalogue-feed.php';
 const catalogueSeedUrl = catalogueRoot.dataset.catalogueSeed || 'catalogue-seed.js';
 const catalogueMediaBase = catalogueRoot.dataset.mediaBase || document.baseURI;
 const mediaUrl = path => new URL(path, catalogueMediaBase).href;
@@ -63,6 +63,9 @@ function startCatalogue(data) {
       <div class="shelf-header" id="shelf-header">
         <button class="shelf-back" id="shelf-back" type="button" aria-label="بازگشت به برندها" data-i18n data-i18n-label>برندها</button>
         <nav class="shelf-path" id="shelf-path" aria-label="مسیر دسته‌بندی" data-i18n-label></nav>
+        <div class="shelf-search">
+          <input id="shelf-search" type="search" placeholder="جست‌وجو در محصولات" data-i18n-placeholder aria-label="جست‌وجو در محصولات" data-i18n-label autocomplete="off" maxlength="120">
+        </div>
       </div>
       <div id="shelf-products"></div>
     </section>`);
@@ -80,6 +83,7 @@ function startCatalogue(data) {
           <div class="product-dialog-copy">
             <p class="product-path" id="detail-path"></p>
             <h2 id="product-dialog-title" dir="auto"></h2>
+            <p class="product-availability" id="detail-availability" data-i18n hidden>ناموجود</p>
             <p class="detail-description" id="detail-description" dir="auto"></p>
             <dl class="product-specs">
               <div><dt data-i18n>برند</dt><dd id="detail-brand"></dd></div>
@@ -104,6 +108,8 @@ function startCatalogue(data) {
   const productResultList = byId('search-product-list');
   const clearSearch = byId('clear-search');
   const productDialog = byId('product-dialog');
+  const shelfSearch = byId('shelf-search');
+  const productPlaceholder = mediaUrl('assets/product-placeholder.jpg');
   const numberFormats = {fa: new Intl.NumberFormat('fa-IR'), en: new Intl.NumberFormat('en')};
   const languagePicker = byId('language-picker');
   const languageTrigger = languagePicker.querySelector('summary');
@@ -261,14 +267,14 @@ function startCatalogue(data) {
   }
 
   function renderSearchOptions(list, options) {
-    list.replaceChildren(...options.map(({label, detail, action, media}) => {
+    list.replaceChildren(...options.map(({label, detail, action, media, product}) => {
       const row = element('li');
       const button = element('button', '', 'search-option');
       button.type = 'button';
-      if (media) {
+      if (product) {
         const thumbnail = element('span', '', 'search-product-photo');
         thumbnail.setAttribute('aria-hidden', 'true');
-        setMedia(thumbnail, media);
+        setProductPhoto(thumbnail, media);
         button.append(thumbnail);
         button.setAttribute('aria-haspopup', 'dialog');
       }
@@ -285,8 +291,14 @@ function startCatalogue(data) {
   function productSearchOption(brand, item, action) {
     return {
       label: translate(item.name),
-      detail: [translate(brand.name), item.model, translatePath(item.group.path)].filter(Boolean).join(' · '),
+      detail: [
+        translate(brand.name),
+        item.model,
+        translatePath(item.group.path),
+        item.available === false ? translate('ناموجود') : '',
+      ].filter(Boolean).join(' · '),
       media: images[item.image],
+      product: true,
       action,
     };
   }
@@ -346,12 +358,22 @@ function startCatalogue(data) {
     container.append(image);
   }
 
+  // Products without an uploaded photo fall back to the clinic placeholder image.
+  function setProductPhoto(container, media, fullSize = false) {
+    setMedia(container, media, fullSize);
+    if (media) return;
+    container.style.backgroundImage = 'url("' + productPlaceholder + '")';
+    container.style.backgroundSize = 'contain';
+    container.style.backgroundPosition = 'center';
+  }
+
   function showProduct(brand, group, item) {
     const photo = byId('detail-photo');
-    setMedia(photo, images[item.image], true);
+    setProductPhoto(photo, images[item.image], true);
     photo.setAttribute('aria-label', (language === 'fa' ? 'تصویر ' : 'Image of ') + translate(item.name));
     byId('detail-path').textContent = translatePath(group.path);
     byId('product-dialog-title').textContent = translate(item.name);
+    byId('detail-availability').hidden = item.available !== false;
     byId('detail-description').textContent = translate(item.description || '');
     byId('detail-brand').textContent = translate(brand.name);
     byId('detail-type').textContent = translate(item.type || '');
@@ -369,10 +391,11 @@ function startCatalogue(data) {
     product.setAttribute('aria-haspopup', 'dialog');
     const photo = element('span', '', 'product-photo');
     photo.setAttribute('aria-hidden', 'true');
-    setMedia(photo, images[item.image]);
+    setProductPhoto(photo, images[item.image]);
     const copy = element('span', '', 'shelf-product-copy');
     if (item.type) copy.append(element('small', translate(item.type)));
     copy.append(element('strong', translate(item.name) + (item.sample ? ' ' + translate(brand.name) : '')));
+    if (item.available === false) copy.append(element('span', translate('ناموجود'), 'product-availability'));
     const action = element('span', translate('مشاهده جزئیات'), 'product-action');
     action.setAttribute('aria-hidden', 'true');
     copy.append(action);
@@ -383,6 +406,8 @@ function startCatalogue(data) {
 
   function goToCategory(category) {
     shelfView.category = category;
+    shelfView.query = '';
+    shelfSearch.value = '';
     renderShelf();
     byId('shelf-title').focus({preventScroll: true});
     window.scrollTo({top: 0, behavior: 'instant'});
@@ -414,8 +439,11 @@ function startCatalogue(data) {
     }
     shelfPath.scrollLeft = language === 'fa' ? -shelfPath.scrollWidth : shelfPath.scrollWidth;
 
-    const subcategories = children.get(category?.id ?? '') ?? [];
-    const items = directItems.get(category?.id) ?? [];
+    const query = normalize(shelfView.query ?? '');
+    const subcategories = query ? [] : children.get(category?.id ?? '') ?? [];
+    const items = query
+      ? shelfView.brand.items.filter(item => item.text.includes(query))
+      : directItems.get(category?.id) ?? [];
     products.replaceChildren();
 
     if (subcategories.length) {
@@ -425,11 +453,13 @@ function startCatalogue(data) {
       for (const group of subcategories) {
         const card = element('button', '', 'shelf-category');
         card.type = 'button';
-        const photo = element('span', '', 'shelf-category-photo');
-        photo.setAttribute('aria-hidden', 'true');
         const media = images[group.image];
-        if (media) setMedia(photo, media);
-        else photo.textContent = translate(group.name).slice(0, 1);
+        if (media) {
+          const photo = element('span', '', 'shelf-category-photo');
+          photo.setAttribute('aria-hidden', 'true');
+          setMedia(photo, media);
+          card.append(photo);
+        }
         const copy = element('span', '', 'shelf-category-copy');
         const childCount = children.get(group.id)?.length ?? 0;
         const count = counts.get(group.id) ?? 0;
@@ -441,7 +471,7 @@ function startCatalogue(data) {
         );
         const arrow = element('span', '›', 'shelf-category-arrow');
         arrow.setAttribute('aria-hidden', 'true');
-        card.append(photo, copy, arrow);
+        card.append(copy, arrow);
         card.addEventListener('click', () => goToCategory(group));
         grid.append(card);
       }
@@ -453,19 +483,21 @@ function startCatalogue(data) {
       const section = element('section', '', 'product-group');
       const grid = element('div', '', 'product-grid');
       for (const item of items) grid.append(makeProductCard(brand, item.group, item));
-      section.append(element('h2', translate('محصولات'), 'shelf-section-title'), grid);
+      section.append(element('h2', translate(query ? 'نتایج جست‌وجو' : 'محصولات'), 'shelf-section-title'), grid);
       products.append(section);
     }
 
     if (!subcategories.length && !items.length) {
-      products.append(element('p', translate(category
-        ? 'هنوز محصولی در این دسته ثبت نشده است.'
-        : 'هنوز محصولی برای این برند ثبت نشده است.'), 'product-group'));
+      products.append(element('p', translate(query
+        ? 'محصولی با این عبارت پیدا نشد.'
+        : category
+          ? 'هنوز محصولی در این دسته ثبت نشده است.'
+          : 'هنوز محصولی برای این برند ثبت نشده است.'), 'product-group'));
     }
 
     byId('shelf-logo').replaceChildren(openedCard.firstElementChild.cloneNode(true));
     byId('shelf-title').textContent = translate(category?.name ?? brand.name);
-    byId('product-count').textContent = formatCount(category ? counts.get(category.id) ?? 0 : shelfView.total, 'محصول', 'product');
+    byId('product-count').textContent = formatCount(query ? items.length : category ? counts.get(category.id) ?? 0 : shelfView.total, 'محصول', 'product');
   }
 
   function openBrand(brand, items, card, category = null) {
@@ -489,7 +521,7 @@ function startCatalogue(data) {
       if (!children.has(parent)) children.set(parent, []);
       children.get(parent).push(group);
     }
-    shelfView = {brand, children, directItems, counts, total: items.length};
+    shelfView = {brand, children, directItems, counts, total: items.length, query: ''};
     directory.hidden = true;
     landing.hidden = true;
     shelf.hidden = false;
@@ -573,6 +605,11 @@ function startCatalogue(data) {
       renderProductResults([]);
     }
   });
+  shelfSearch.addEventListener('input', () => {
+    if (!shelfView) return;
+    shelfView.query = shelfSearch.value;
+    renderShelf();
+  });
   search.addEventListener('input', () => {
     selectedLabel = '';
     if (!search.value && visibleBrands?.label) {
@@ -596,7 +633,12 @@ function startCatalogue(data) {
     (buttons[next] ?? search).focus();
   });
   searchForm.addEventListener('focusout', event => {
-    if (!searchForm.contains(event.relatedTarget)) closeSuggestions();
+    // Related target is null when the mobile keyboard is dismissed, so keep the
+    // suggestions open until the reader actually moves focus or taps away.
+    if (event.relatedTarget && !searchForm.contains(event.relatedTarget)) closeSuggestions();
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!searchForm.contains(event.target)) closeSuggestions();
   });
   clearSearch.addEventListener('click', () => {
     search.value = '';

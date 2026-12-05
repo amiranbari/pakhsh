@@ -227,6 +227,7 @@ textarea { resize: vertical; }
 .import-panel small { line-height: 1.85; }
 .status-badge { display: inline-block; padding: .1rem .45rem; border-radius: 100px; font-size: .7rem; font-weight: 750; vertical-align: middle; }
 .status-badge.inactive { color: #8a2f3f; background: #fff0f2; }
+.status-badge.unavailable { color: #7a5410; background: #fff8e6; }
 .toggle-action { color: var(--accent); }
 .sms-panel { max-width: 560px; }
 .upload-status { width: min(360px, calc(100% - 2rem)); padding: 2rem 1.25rem; text-align: center; }

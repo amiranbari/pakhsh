@@ -17,8 +17,12 @@ class Distributor extends Model
     protected $fillable = [
         'id',
         'name',
+        'name_en',
         'image_id',
+        'cover_image_id',
         'intro',
+        'accent',
+        'theme',
         'position',
     ];
 
@@ -35,6 +39,11 @@ class Distributor extends Model
     public function image(): BelongsTo
     {
         return $this->belongsTo(Image::class, 'image_id');
+    }
+
+    public function cover(): BelongsTo
+    {
+        return $this->belongsTo(Image::class, 'cover_image_id');
     }
 
     public function brands(): BelongsToMany

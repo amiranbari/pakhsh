@@ -96,11 +96,11 @@ class CatalogueAdminService
     }
 
     /**
-     * Flip a product's visibility on the public catalogue.
+     * Flip a product's availability while keeping it visible in the catalogue.
      */
     public function toggleProduct(string $recordId): bool
     {
-        $active = DB::transaction(function () use ($recordId): bool {
+        $available = DB::transaction(function () use ($recordId): bool {
             $product = Product::query()->find($recordId);
 
             if ($product === null) {
@@ -109,15 +109,15 @@ class CatalogueAdminService
                 ]);
             }
 
-            $product->is_active = ! $product->is_active;
+            $product->is_available = ! $product->is_available;
             $product->save();
 
-            return (bool) $product->is_active;
+            return (bool) $product->is_available;
         });
 
         $this->catalogue->refresh();
 
-        return $active;
+        return $available;
     }
 
     /**
@@ -366,11 +366,32 @@ class CatalogueAdminService
             ]);
         }
 
+        $coverId = $this->nullableId(Arr::get($data, 'cover'));
+
+        if ($coverId !== null && ! Image::query()->whereKey($coverId)->exists()) {
+            throw ValidationException::withMessages([
+                'cover' => 'تصویر پس‌زمینهٔ انتخاب‌شده پیدا نشد.',
+            ]);
+        }
+
+        $accent = $this->nullableText(Arr::get($data, 'accent'));
+        $accent = $accent !== null ? strtolower($accent) : null;
+
+        if ($accent !== null && preg_match('/^#[0-9a-f]{6}$/D', $accent) !== 1) {
+            throw ValidationException::withMessages([
+                'accent' => 'کد رنگ باید در قالب #RRGGBB وارد شود.',
+            ]);
+        }
+
         $distributor ??= new Distributor;
         $distributor->fill([
             'name' => $name,
+            'name_en' => $this->nullableText(Arr::get($data, 'name_en')),
             'image_id' => $imageId,
+            'cover_image_id' => $coverId,
             'intro' => $this->nullableText(Arr::get($data, 'intro')),
+            'accent' => $accent,
+            'theme' => Arr::get($data, 'theme') === 'cover' ? 'cover' : 'logo',
         ]);
 
         if (! $distributor->exists) {

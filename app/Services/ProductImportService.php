@@ -21,7 +21,7 @@ class ProductImportService
      * @return array{
      *     created: int,
      *     updated: int,
-     *     deactivated: int,
+     *     unavailable: int,
      *     categories: int,
      *     categories_removed: int,
      *     rows: int,
@@ -95,6 +95,7 @@ class ProductImportService
                     $product = new Product;
                     $product->id = bin2hex(random_bytes(10));
                     $product->position = $productPosition++;
+                    $product->is_active = true;
                     $created++;
                 } else {
                     $updated++;
@@ -107,7 +108,7 @@ class ProductImportService
                     'category_id' => $categoryId,
                     'type' => $parsed['category'],
                     'description' => $row['name'],
-                    'is_active' => true,
+                    'is_available' => true,
                 ]);
 
                 $product->save();
@@ -116,19 +117,19 @@ class ProductImportService
                 $seenCodes[$row['code']] = true;
             }
 
-            $deactivated = Product::query()
+            $unavailable = Product::query()
                 ->where('brand_id', $brand->id)
                 ->whereNotNull('code')
                 ->whereNotIn('code', array_keys($seenCodes))
-                ->where('is_active', true)
-                ->update(['is_active' => false]);
+                ->where('is_available', true)
+                ->update(['is_available' => false]);
 
             $categoriesRemoved = $this->removeEmptyCategories($brand);
 
             return [
                 'created' => $created,
                 'updated' => $updated,
-                'deactivated' => $deactivated,
+                'unavailable' => $unavailable,
                 'categories' => $categoriesCreated,
                 'categories_removed' => $categoriesRemoved,
                 'rows' => count($spreadsheet['rows']),

@@ -114,6 +114,7 @@ class CatalogueService
                 'description' => $product->description,
                 'sample' => $product->sample,
                 'active' => $product->is_active,
+                'available' => $product->is_available,
             ]);
         }
 
@@ -122,8 +123,12 @@ class CatalogueService
         foreach (Distributor::query()->with('brands')->orderBy('position')->orderBy('id')->get() as $distributor) {
             $distributors[$distributor->id] = $this->withoutNulls([
                 'name' => $distributor->name,
+                'name_en' => $distributor->name_en,
                 'image' => $distributor->image_id,
+                'cover' => $distributor->cover_image_id,
                 'intro' => $distributor->intro,
+                'accent' => $distributor->accent,
+                'theme' => $distributor->theme,
                 'brands' => $distributor->brands->pluck('id')->values()->all(),
             ]);
         }

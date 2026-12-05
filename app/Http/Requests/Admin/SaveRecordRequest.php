@@ -52,6 +52,10 @@ class SaveRecordRequest extends FormRequest
             'distributors' => [
                 ...$rules,
                 'intro' => ['nullable', 'string', 'max:3000'],
+                'name_en' => ['nullable', 'string', 'max:120'],
+                'accent' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/D'],
+                'theme' => ['nullable', 'string', 'in:logo,cover'],
+                'cover' => ['nullable', 'string', 'max:80', 'exists:images,id'],
                 'image' => ['nullable', 'string', 'max:80', 'exists:images,id'],
                 'brands' => ['nullable', 'array'],
                 'brands.*' => ['string', 'max:80', 'distinct', 'exists:brands,id'],
@@ -95,6 +99,10 @@ class SaveRecordRequest extends FormRequest
             'description' => 'توضیحات و مشخصات محصول',
             'intro' => 'معرفی مجموعه',
             'brands' => 'برندهای پخش',
+            'name_en' => 'نام لاتین',
+            'accent' => 'رنگ تأکیدی',
+            'theme' => 'نوع صفحهٔ اول',
+            'cover' => 'تصویر پس‌زمینه',
         ];
     }
 }

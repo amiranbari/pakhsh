@@ -40,6 +40,21 @@ class AdminProductImportTest extends TestCase
             ->assertSee(route('admin.products.toggle', ['product' => $product->id]), false);
     }
 
+    public function test_products_section_shows_unavailable_status(): void
+    {
+        $brand = $this->brand();
+        $category = $this->category($brand);
+        $product = $this->product($brand, $category, true);
+        $product->is_available = false;
+        $product->save();
+
+        $this->withSession(['admin_authenticated' => true])
+            ->get(route('admin.index', ['section' => 'products']))
+            ->assertOk()
+            ->assertSee('ناموجود')
+            ->assertSee('status-badge unavailable', false);
+    }
+
     public function test_an_admin_can_import_an_excel_file_from_the_brands_section(): void
     {
         $brand = $this->brand();
@@ -71,10 +86,11 @@ class AdminProductImportTest extends TestCase
             'code' => '5900001',
             'name' => 'ان1',
             'is_active' => true,
+            'is_available' => true,
         ]);
     }
 
-    public function test_an_admin_can_toggle_a_product_from_the_list(): void
+    public function test_an_admin_can_mark_a_product_unavailable_from_the_list(): void
     {
         $brand = $this->brand();
         $category = $this->category($brand);
@@ -83,9 +99,12 @@ class AdminProductImportTest extends TestCase
         $this->withSession(['admin_authenticated' => true])
             ->post(route('admin.products.toggle', ['product' => $product->id]))
             ->assertRedirect()
-            ->assertSessionHas('notice');
+            ->assertSessionHas('notice', 'محصول ناموجود شد و با برچسب «ناموجود» در کاتالوگ می‌ماند.');
 
-        $this->assertFalse($product->refresh()->is_active);
+        $product->refresh();
+
+        $this->assertFalse($product->is_available);
+        $this->assertTrue($product->is_active);
     }
 
     private function brand(): Brand

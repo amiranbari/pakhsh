@@ -2,7 +2,7 @@
     'section',
     'id',
     'name',
-    'active' => true,
+    'available' => true,
     'selected' => false,
 ])
 
@@ -35,9 +35,9 @@
             @csrf
             <button type="submit"
                     class="icon-action toggle-action"
-                    aria-label="{{ $active ? 'غیرفعال کردن' : 'فعال کردن' }} {{ $name }}"
-                    title="{{ $active ? 'غیرفعال کردن محصول' : 'فعال کردن محصول' }}">
-                <x-admin-icon :name="$active ? 'eye-off' : 'eye'" />
+                    aria-label="{{ $available ? 'ناموجود کردن' : 'موجود کردن' }} {{ $name }}"
+                    title="{{ $available ? 'ناموجود کردن محصول' : 'موجود کردن محصول' }}">
+                <x-admin-icon :name="$available ? 'eye-off' : 'eye'" />
             </button>
         </form>
     @endif

@@ -41,7 +41,7 @@ class DashboardController extends Controller
         }
 
         if ($section->hasRecords()) {
-            foreach (['name', 'code', 'image', 'brand', 'category', 'parent', 'type', 'model', 'description', 'intro'] as $key) {
+            foreach (['name', 'name_en', 'code', 'image', 'cover', 'accent', 'theme', 'brand', 'category', 'parent', 'type', 'model', 'description', 'intro'] as $key) {
                 if ($request->old($key) !== null) {
                     $record[$key] = $request->old($key);
                 }
@@ -69,6 +69,10 @@ class DashboardController extends Controller
             ? ''
             : (string) ($record['image'] ?? '');
 
+        $selectedCoverId = $section === AdminSection::Distributors
+            ? (string) ($record['cover'] ?? '')
+            : '';
+
         return view('admin.dashboard', [
             'section' => $section,
             'state' => $state,
@@ -80,6 +84,7 @@ class DashboardController extends Controller
             'categoryOptions' => $this->catalogue->categoryOptions(),
             'parentCategoryOptions' => $this->catalogue->categoryOptions($edit !== '' ? $edit : null),
             'selectedImage' => $selectedImageId !== '' ? ($state['images'][$selectedImageId] ?? null) : null,
+            'selectedCover' => $selectedCoverId !== '' ? ($state['images'][$selectedCoverId] ?? null) : null,
             'importBrandId' => $section === AdminSection::Brands
                 ? (string) $request->query('import', $edit)
                 : '',

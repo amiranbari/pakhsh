@@ -45,10 +45,10 @@ class ProductImportController extends Controller
         }
 
         $notice = sprintf(
-            'ورود اکسل کامل شد: %d محصول جدید، %d محصول به‌روزرسانی‌شده، %d محصول غیرفعال و %d دسته‌بندی ساخته شد.',
+            'ورود اکسل کامل شد: %d محصول جدید، %d محصول به‌روزرسانی‌شده، %d محصول ناموجود و %d دسته‌بندی ساخته شد.',
             $result['created'],
             $result['updated'],
-            $result['deactivated'],
+            $result['unavailable'],
             $result['categories'],
         );
 

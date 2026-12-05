@@ -32,6 +32,9 @@
   <link rel="stylesheet" href="{{ asset('assets/fonts/vazirmatn.css') }}">
   <link rel="stylesheet" href="{{ asset('styles.css') }}">
   <link rel="preload" href="{{ asset('assets/fonts/vazirmatn-v16-arabic.woff2') }}" as="font" type="font/woff2" crossorigin>
+  @if (($hero['theme'] ?? '') === 'cover' && ($hero['cover']['src'] ?? null) !== null)
+    <link rel="preload" as="image" href="{{ $hero['cover']['src'] }}" @if (($hero['cover']['detail'] ?? null) !== null) imagesrcset="{{ $hero['cover']['detail'] }} 800w, {{ $hero['cover']['src'] }} 1600w" imagesizes="100vw" @endif>
+  @endif
   @if ($inlineData !== null)
     <script type="application/json" id="catalogue-data">{!! $inlineData !!}</script>
   @endif
@@ -39,16 +42,23 @@
   <script src="{{ asset('catalogue.js') }}" defer></script>
 </head>
 <body>
+  @php
+      $hero = $hero ?? null;
+      $mastheadName = trim((string) ($hero['name'] ?? ''));
+      $mastheadName = $mastheadName !== '' ? $mastheadName : $seo['site_name'];
+      $mastheadLogo = ($hero['logo'] ?? null) ?? $seo['logo'];
+  @endphp
+
   <header class="masthead shell" id="top">
-    <a class="wordmark" href="{{ route('home') }}">
-      @if ($seo['logo'] !== null)
-        <img class="wordmark-logo" src="{{ $seo['logo'] }}" alt="{{ $seo['site_name'] }}" width="32" height="32" decoding="async">
+    <a class="wordmark @if ($hero !== null) wordmark--brand @endif" href="{{ route('home') }}">
+      @if ($mastheadLogo !== null)
+        <img class="wordmark-logo" src="{{ $mastheadLogo }}" alt="" width="32" height="32" decoding="async">
       @else
         <span class="mini-mark" aria-hidden="true"></span>
       @endif
-      <span data-i18n>{{ $seo['site_name'] }}</span>
+      <span data-i18n>{{ $mastheadName }}</span>
     </a>
-    <span class="masthead-label" data-i18n>معرفی مجموعه</span>
+    <span class="masthead-label" data-i18n>{{ $hero !== null ? '' : 'معرفی مجموعه' }}</span>
     <details class="language-picker" id="language-picker" hidden>
       <summary aria-label="انتخاب زبان" data-i18n-label>
         <span class="language-globe" aria-hidden="true"></span>
@@ -62,32 +72,7 @@
   </header>
 
   <main>
-    <div class="landing shell">
-      <div class="brand-art" aria-hidden="true">
-        <span class="art-type" lang="en" dir="ltr">ARSAM</span>
-      </div>
-
-      <section class="intro" aria-labelledby="brand">
-        <div class="brand-tile" aria-hidden="true">
-          <div class="monogram"><i></i><i></i><i></i><i></i></div>
-        </div>
-        <h1 id="brand" data-i18n>{{ $seo['site_name'] }}</h1>
-        <p dir="auto" data-i18n>{{ $intro }}</p>
-      </section>
-
-      <div class="entry">
-        <details class="about">
-          <summary>
-            <span data-i18n>دربارهٔ مجموعه</span>
-            <span class="toggle" aria-hidden="true"></span>
-          </summary>
-          <div class="about-content">
-            <p data-i18n>{{ $about !== '' ? $about : $seo['about'] }}</p>
-          </div>
-        </details>
-        <a class="menu" href="#catalogue" data-i18n>مشاهدهٔ کاتالوگ</a>
-      </div>
-    </div>
+    @include('partials.landing', ['hero' => $hero ?? null])
 
     <section class="catalogue shell" id="catalogue" aria-labelledby="brands-title" tabindex="-1">
       <p class="catalogue-loading" id="catalogue-loading" role="status">در حال بارگذاری کاتالوگ…</p>

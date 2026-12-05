@@ -30,6 +30,7 @@ class CatalogueController extends Controller
                     'intro' => $seo['intro'],
                     'about' => $seo['about'],
                     'seo' => $seo,
+                    'hero' => null,
                     'inlineData' => null,
                 ])->render();
             }
@@ -109,6 +110,7 @@ class CatalogueController extends Controller
         $canonical = route('distribution.show', ['distributor' => $record->id]);
         $intro = trim((string) $record->intro);
         $logo = $record->image_id !== null ? $this->imageUrl($record->image_id) : null;
+        $hero = $this->hero($record, $logo);
 
         $seo = $this->seo(
             $record->name,
@@ -118,25 +120,36 @@ class CatalogueController extends Controller
             pageImage: $logo,
         );
 
-        $seo['logo'] = $logo ?? $seo['logo'];
+        $structuredLogo = $logo ?? $seo['logo'];
         $seo['json_ld'] = (string) json_encode([
             '@context' => 'https://schema.org',
             '@type' => 'Organization',
             'name' => $record->name,
             'url' => $canonical,
             'description' => $seo['description'],
-            ...($seo['logo'] !== null ? ['logo' => $seo['logo']] : []),
+            ...($structuredLogo !== null ? ['logo' => $structuredLogo] : []),
         ], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        /**
+         * The landing markup is rendered once per distributor and versioned by
+         * updated_at, so editing a record invalidates its cached page.
+         */
+        $cacheKey = 'catalogue.distribution.'.$record->id.'.'.($record->updated_at?->getTimestamp() ?? 0);
+
+        $content = Cache::remember($cacheKey, 120, fn (): string => view('catalogue', [
+            'pageTitle' => $seo['title'],
+            'intro' => $intro !== '' ? $intro : $record->name,
+            'about' => $intro !== ''
+                ? $intro
+                : 'کاتالوگ اختصاصی '.$record->name.'؛ برندها و گروه‌های محصولات این پخش در ادامه آمده است.',
+            'seo' => $seo,
+            'hero' => $hero,
+            'inlineData' => $data,
+        ])->render());
 
         return $this->htmlResponse(
             $request,
-            view('catalogue', [
-                'pageTitle' => $seo['title'],
-                'intro' => $intro !== '' ? $intro : $record->name,
-                'about' => Setting::all()['about'] ?? '',
-                'seo' => $seo,
-                'inlineData' => $data,
-            ])->render(),
+            $content,
             maxAge: 120,
             staleWhileRevalidate: 240,
             noIndex: true,
@@ -233,6 +246,49 @@ class CatalogueController extends Controller
                 $jsonLd,
                 JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             ),
+        ];
+    }
+
+    /**
+     * Build the personalised first-screen data of a distributor page.
+     *
+     * @return array{
+     *     name: string,
+     *     name_en: string,
+     *     intro: string,
+     *     logo: string|null,
+     *     cover: array{src: string, detail: string|null}|null,
+     *     theme: string,
+     *     accent: string|null
+     * }
+     */
+    private function hero(Distributor $record, ?string $logo): array
+    {
+        $accent = is_string($record->accent) && preg_match('/^#[0-9a-fA-F]{6}$/D', $record->accent) === 1
+            ? strtolower($record->accent)
+            : null;
+
+        $cover = null;
+
+        if ($record->cover_image_id !== null) {
+            $image = Image::query()->find($record->cover_image_id);
+
+            if ($image !== null) {
+                $cover = [
+                    'src' => asset($image->path),
+                    'detail' => $image->detail !== null ? asset($image->detail) : null,
+                ];
+            }
+        }
+
+        return [
+            'name' => $record->name,
+            'name_en' => trim((string) $record->name_en),
+            'intro' => trim((string) $record->intro),
+            'logo' => $logo,
+            'cover' => $cover,
+            'theme' => $record->theme === 'cover' && $cover !== null ? 'cover' : 'logo',
+            'accent' => $accent,
         ];
     }
 

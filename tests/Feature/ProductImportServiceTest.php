@@ -6,6 +6,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Services\CatalogueAdminService;
+use App\Services\CatalogueService;
 use App\Services\ProductImportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\CreatesProductSpreadsheets;
@@ -32,7 +33,7 @@ class ProductImportServiceTest extends TestCase
 
         $this->assertSame(2, $result['created']);
         $this->assertSame(0, $result['updated']);
-        $this->assertSame(0, $result['deactivated']);
+        $this->assertSame(0, $result['unavailable']);
         $this->assertSame(2, $result['categories']);
 
         $category = Category::query()
@@ -58,9 +59,10 @@ class ProductImportServiceTest extends TestCase
         $this->assertSame($subcategory->id, $product->category_id);
         $this->assertSame('رنگ مو', $product->type);
         $this->assertTrue($product->is_active);
+        $this->assertTrue($product->is_available);
     }
 
-    public function test_it_deactivates_products_that_are_missing_from_the_next_file(): void
+    public function test_it_marks_products_missing_from_the_next_file_as_unavailable(): void
     {
         $brand = $this->brand();
         $importer = app(ProductImportService::class);
@@ -88,14 +90,19 @@ class ProductImportServiceTest extends TestCase
 
         $this->assertSame(0, $result['created']);
         $this->assertSame(1, $result['updated']);
-        $this->assertSame(1, $result['deactivated']);
+        $this->assertSame(1, $result['unavailable']);
         $this->assertSame(0, $result['categories']);
 
-        $this->assertTrue(Product::query()->where('code', '5900001')->value('is_active'));
-        $this->assertFalse(Product::query()->where('code', '5900002')->value('is_active'));
+        $available = Product::query()->where('code', '5900001')->firstOrFail();
+        $missing = Product::query()->where('code', '5900002')->firstOrFail();
+
+        $this->assertTrue($available->is_active);
+        $this->assertTrue($available->is_available);
+        $this->assertTrue($missing->is_active);
+        $this->assertFalse($missing->is_available);
     }
 
-    public function test_a_returning_code_is_reactivated(): void
+    public function test_a_returning_code_becomes_available_again(): void
     {
         $brand = $this->brand();
         $importer = app(ProductImportService::class);
@@ -124,8 +131,33 @@ class ProductImportServiceTest extends TestCase
         }
 
         $this->assertSame(2, $result['updated']);
-        $this->assertSame(0, $result['deactivated']);
-        $this->assertSame(2, Product::query()->where('is_active', true)->count());
+        $this->assertSame(0, $result['unavailable']);
+        $this->assertSame(2, Product::query()->where('is_available', true)->count());
+    }
+
+    public function test_reimporting_restores_a_manually_marked_unavailable_product(): void
+    {
+        $brand = $this->brand();
+        $importer = app(ProductImportService::class);
+        $path = $this->createProductSpreadsheet([
+            ['5900001', 'کاترمررنگ100میل ان1'],
+        ]);
+
+        try {
+            $importer->import($brand, $path);
+
+            $product = Product::query()->where('code', '5900001')->firstOrFail();
+            app(CatalogueAdminService::class)->toggleProduct($product->id);
+
+            $importer->import($brand, $path);
+        } finally {
+            @unlink($path);
+        }
+
+        $product->refresh();
+
+        $this->assertTrue($product->is_active);
+        $this->assertTrue($product->is_available);
     }
 
     public function test_it_creates_a_product_directly_under_a_category_without_a_size(): void
@@ -155,7 +187,7 @@ class ProductImportServiceTest extends TestCase
         $this->assertSame($category->id, $product->category_id);
     }
 
-    public function test_an_admin_can_deactivate_and_reactivate_a_product(): void
+    public function test_an_admin_can_mark_a_product_unavailable_without_hiding_it(): void
     {
         $brand = $this->brand();
         $path = $this->createProductSpreadsheet([
@@ -172,10 +204,18 @@ class ProductImportServiceTest extends TestCase
         $admin = app(CatalogueAdminService::class);
 
         $this->assertFalse($admin->toggleProduct($product->id));
-        $this->assertFalse($product->refresh()->is_active);
+        $product->refresh();
+        $this->assertFalse($product->is_available);
+        $this->assertTrue($product->is_active);
+
+        $catalogue = app(CatalogueService::class)->publicData();
+        $this->assertArrayHasKey($product->id, $catalogue['products']);
+        $this->assertFalse($catalogue['products'][$product->id]['available']);
 
         $this->assertTrue($admin->toggleProduct($product->id));
-        $this->assertTrue($product->refresh()->is_active);
+        $product->refresh();
+        $this->assertTrue($product->is_available);
+        $this->assertTrue($product->is_active);
     }
 
     public function test_it_builds_stable_categories_for_a_second_supplier(): void
