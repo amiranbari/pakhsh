@@ -39,7 +39,7 @@ function startCatalogue(data) {
     <div class="category-panel">
       <header class="brands-header"><h2 id="brands-title" data-i18n>برندها</h2></header>
       <form id="brand-tools" class="brand-tools" role="search" aria-label="جست‌وجوی کاتالوگ" data-i18n-label>
-        <label class="brand-field" for="brand-search"><span data-i18n>جست‌وجو</span><input id="brand-search" type="search" placeholder="نام برند، دسته یا محصول" data-i18n-placeholder autocomplete="off" maxlength="120" aria-controls="search-suggestions"></label>
+        <label class="brand-field" for="brand-search"><span data-i18n>جست‌وجو</span><input id="brand-search" type="search" placeholder="نام برند، دسته یا محصول" data-i18n-placeholder autocomplete="off" enterkeyhint="search" maxlength="120" aria-controls="search-suggestions"></label>
         <button type="submit" class="search-submit" data-i18n>جست‌وجو</button>
         <button type="button" class="clear-brand" id="clear-search" data-i18n hidden>پاک کردن</button>
         <div id="search-suggestions" class="search-suggestions" aria-label="پیشنهادهای جست‌وجو" data-i18n-label hidden></div>
@@ -64,7 +64,7 @@ function startCatalogue(data) {
         <button class="shelf-back" id="shelf-back" type="button" aria-label="بازگشت به برندها" data-i18n data-i18n-label>برندها</button>
         <nav class="shelf-path" id="shelf-path" aria-label="مسیر دسته‌بندی" data-i18n-label></nav>
         <div class="shelf-search">
-          <input id="shelf-search" type="search" placeholder="جست‌وجو در محصولات" data-i18n-placeholder aria-label="جست‌وجو در محصولات" data-i18n-label autocomplete="off" maxlength="120">
+          <input id="shelf-search" type="search" placeholder="جست‌وجو در محصولات" data-i18n-placeholder aria-label="جست‌وجو در محصولات" data-i18n-label autocomplete="off" enterkeyhint="search" maxlength="120">
         </div>
       </div>
       <div id="shelf-products"></div>
@@ -126,6 +126,7 @@ function startCatalogue(data) {
   let selectedLabel = '';
   let openedCard;
   let returnScroll = 0;
+  let formTapped = false;
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
@@ -594,8 +595,10 @@ function startCatalogue(data) {
 
   searchForm.addEventListener('submit', event => {
     event.preventDefault();
-    closeSuggestions();
     const query = search.value.trim();
+    // Close the mobile keyboard so the results are visible right after searching.
+    search.blur();
+    closeSuggestions();
     if (normalize(query)) {
       const results = findMatches(query);
       renderBrands(results.brands, query);
@@ -632,10 +635,18 @@ function startCatalogue(data) {
     const next = index === -1 ? (event.key === 'ArrowDown' ? 0 : buttons.length - 1) : index + (event.key === 'ArrowDown' ? 1 : -1);
     (buttons[next] ?? search).focus();
   });
+  searchForm.addEventListener('pointerdown', () => {
+    formTapped = true;
+    setTimeout(() => {
+      formTapped = false;
+    }, 400);
+  });
   searchForm.addEventListener('focusout', event => {
-    // Related target is null when the mobile keyboard is dismissed, so keep the
-    // suggestions open until the reader actually moves focus or taps away.
-    if (event.relatedTarget && !searchForm.contains(event.relatedTarget)) closeSuggestions();
+    // Related target is null when the mobile keyboard is dismissed. Only keep the
+    // suggestions when the tap is landing on an option inside the form; otherwise
+    // closing the keyboard would leave the panel open over the search results.
+    if (event.relatedTarget ? searchForm.contains(event.relatedTarget) : formTapped) return;
+    closeSuggestions();
   });
   document.addEventListener('pointerdown', event => {
     if (!searchForm.contains(event.target)) closeSuggestions();

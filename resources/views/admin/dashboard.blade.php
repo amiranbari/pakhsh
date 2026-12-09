@@ -365,6 +365,15 @@
         <x-admin-icon name="search" />
         <input id="media-search" type="search" aria-label="جست‌وجوی عکس" placeholder="جست‌وجوی نام عکس">
       </div>
+      <div class="media-upload"
+           data-media-upload
+           data-upload-url="{{ route('admin.images.inline') }}"
+           data-upload-token="{{ csrf_token() }}">
+        <input id="media-upload-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <label class="media-upload-button" for="media-upload-input"><x-admin-icon name="plus" /><span>آپلود عکس جدید</span></label>
+        <p class="media-upload-status" data-upload-status role="status" aria-live="polite"></p>
+      </div>
+      <small class="media-upload-hint">عکس تازه همان‌جا در کتابخانه ذخیره و انتخاب می‌شود؛ JPG، PNG یا WebP تا ۸ مگابایت.</small>
       <div class="media-grid" id="media-list">
         @foreach ($imagesNewestFirst as $id => $image)
           <button class="media-item" type="button" data-image="{{ $id }}" data-name="{{ $image['label'] }}">

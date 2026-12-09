@@ -40,7 +40,7 @@
           <button type="button" data-media-clear="site_logo" data-media-preview="site-logo-preview" data-media-name="site-logo-name" @if (! $settingsLogo) hidden @endif>برداشتن لوگو</button>
         </div>
       </div>
-      <small>لوگو در سربرگ صفحهٔ عمومی کنار نام مجموعه نمایش داده می‌شود. برای بارگذاری لوگوی تازه، از «کتابخانهٔ عکس» استفاده کنید.</small>
+      <small>لوگو در سربرگ صفحهٔ عمومی کنار نام مجموعه نمایش داده می‌شود. برای بارگذاری لوگوی تازه، در پنجرهٔ انتخاب لوگو دکمهٔ «آپلود عکس جدید» را بزنید.</small>
 
       <div class="photo-field">
         <input type="hidden" name="seo_image" id="seo_image" value="{{ old('seo_image', $settings['seo_image'] ?? '') }}">

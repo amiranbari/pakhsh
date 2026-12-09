@@ -14,6 +14,8 @@
 
 html {
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 [hidden] {
@@ -843,7 +845,7 @@ h1 {
   font-weight: 400;
 }
 
-.brand-tools .clear-brand, .search-submit { min-height: 44px; }
+.brand-tools .clear-brand, .search-submit { min-height: 44px; touch-action: manipulation; }
 .search-submit {
   border: 1px solid #254648;
   border-radius: 9px;
@@ -859,7 +861,9 @@ h1 {
 .search-suggestions {
   grid-column: 1 / -1;
   max-height: min(19rem, 48vh);
+  max-height: min(19rem, 48dvh);
   overflow-y: auto;
+  overscroll-behavior: contain;
   background: #fffdf8;
   border: 1px solid var(--catalogue-border);
   border-radius: 9px;
@@ -1255,4 +1259,11 @@ body:has(.product-dialog[open]) { overflow: hidden; }
   .product-grid { grid-template-columns: 1fr; }
   .product-dialog-body { grid-template-columns: 1fr; }
   .product-dialog-body .product-photo { width: min(100%, 250px); justify-self: center; }
+}
+
+/* 16px input text keeps iOS Safari from zooming the page when a search field
+   gets focus, so the layout stays put while typing and after the keyboard closes. */
+@media (max-width: 767px) {
+  .brand-field input,
+  .shelf-search input { font-size: 16px; }
 }

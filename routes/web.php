@@ -84,6 +84,9 @@ Route::prefix('admin')->name('admin.')->middleware('throttle:admin')->group(func
     Route::post('/images', [ImageController::class, 'store'])
         ->middleware(['admin', 'throttle:admin-uploads'])
         ->name('images.store');
+    Route::post('/images/inline', [ImageController::class, 'storeInline'])
+        ->middleware(['admin', 'throttle:admin-uploads'])
+        ->name('images.inline');
     Route::post('/images/delete', [ImageController::class, 'destroy'])
         ->middleware(['admin', 'throttle:admin-write'])
         ->name('images.destroy');

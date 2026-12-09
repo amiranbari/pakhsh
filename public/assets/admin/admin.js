@@ -3,10 +3,11 @@ const normalize = text => text.toLowerCase().replace(/[يى]/g, 'ی').replace(/�
 function searchable(inputId, listId, emptyId) {
   const input = document.getElementById(inputId);
   if (!input) return;
-  const rows = [...document.getElementById(listId).children];
+  const list = document.getElementById(listId);
   const empty = document.getElementById(emptyId);
   const update = () => {
     const query = normalize(input.value);
+    const rows = [...list.children];
     for (const row of rows) row.hidden = !normalize(row.dataset.name).includes(query);
     empty.hidden = rows.some(row => !row.hidden);
   };
@@ -255,81 +256,148 @@ if (picker) {
   const preview = document.getElementById('photo-preview');
   const name = document.getElementById('photo-name');
   const clear = document.getElementById('clear-photo');
+  const settingsTriggers = [...document.querySelectorAll('[data-media-target]')];
+  let target = null;
+
+  const emptyThumb = () => {
+    const placeholder = document.createElement('span');
+    placeholder.className = 'thumb empty-thumb';
+    placeholder.setAttribute('aria-hidden', 'true');
+    return placeholder;
+  };
+
+  const reset = id => {
+    const trigger = settingsTriggers.find(item => item.dataset.mediaTarget === id);
+    const input = document.getElementById(id);
+    const box = trigger && document.getElementById(trigger.dataset.mediaPreview);
+    const label = trigger && document.getElementById(trigger.dataset.mediaName);
+    if (input) input.value = '';
+    if (box) box.replaceChildren(emptyThumb());
+    if (label) label.textContent = trigger.dataset.mediaEmpty
+      || (trigger.dataset.mediaTarget === 'site_logo' ? 'لوگویی انتخاب نشده است' : 'عکسی انتخاب نشده است');
+    const clearButton = document.querySelector(`[data-media-clear="${id}"]`);
+    if (clearButton) clearButton.hidden = true;
+  };
 
   if (pickPhoto && image) {
     pickPhoto.addEventListener('click', () => {
       photoTarget = 'image';
       picker.showModal();
     });
-    for (const choice of picker.querySelectorAll('[data-image]')) {
-      choice.addEventListener('click', () => {
-        if (photoTarget !== 'image') return;
-        image.value = choice.dataset.image;
-        preview.replaceChildren(choice.firstElementChild.cloneNode(true));
-        name.textContent = choice.dataset.name;
-        if (clear) clear.hidden = false;
-        picker.close();
-      });
-    }
     clear?.addEventListener('click', () => {
       if (photoTarget !== 'image') return;
       image.value = '';
-      const placeholder = document.createElement('span');
-      placeholder.className = 'thumb empty-thumb';
-      placeholder.setAttribute('aria-hidden', 'true');
-      preview.replaceChildren(placeholder);
+      preview.replaceChildren(emptyThumb());
       name.textContent = 'عکسی انتخاب نشده است';
       clear.hidden = true;
       pickPhoto.focus();
     });
   }
 
-  const settingsTriggers = [...document.querySelectorAll('[data-media-target]')];
+  for (const trigger of settingsTriggers) {
+    trigger.addEventListener('click', () => {
+      target = trigger;
+      photoTarget = 'media';
+      picker.showModal();
+    });
+    const clearButton = document.querySelector(`[data-media-clear="${trigger.dataset.mediaTarget}"]`);
+    clearButton?.addEventListener('click', () => reset(trigger.dataset.mediaTarget));
+  }
 
-  if (settingsTriggers.length) {
-    let target = null;
+  picker.addEventListener('click', event => {
+    const choice = event.target.closest('[data-image]');
+    if (!choice) return;
 
-    const reset = id => {
-      const trigger = settingsTriggers.find(item => item.dataset.mediaTarget === id);
-      const input = document.getElementById(id);
-      const box = trigger && document.getElementById(trigger.dataset.mediaPreview);
-      const label = trigger && document.getElementById(trigger.dataset.mediaName);
-      if (input) input.value = '';
-      if (box) {
-        const placeholder = document.createElement('span');
-        placeholder.className = 'thumb empty-thumb';
-        placeholder.setAttribute('aria-hidden', 'true');
-        box.replaceChildren(placeholder);
+    if (photoTarget === 'image' && pickPhoto && image) {
+      image.value = choice.dataset.image;
+      preview.replaceChildren(choice.firstElementChild.cloneNode(true));
+      name.textContent = choice.dataset.name;
+      if (clear) clear.hidden = false;
+      picker.close();
+      return;
+    }
+
+    if (photoTarget !== 'media' || !target) return;
+    const input = document.getElementById(target.dataset.mediaTarget);
+    const box = document.getElementById(target.dataset.mediaPreview);
+    const label = document.getElementById(target.dataset.mediaName);
+    if (input) input.value = choice.dataset.image;
+    if (box) box.replaceChildren(choice.firstElementChild.cloneNode(true));
+    if (label) label.textContent = choice.dataset.name;
+    const clearButton = document.querySelector(`[data-media-clear="${target.dataset.mediaTarget}"]`);
+    if (clearButton) clearButton.hidden = false;
+    picker.close();
+  });
+
+  const upload = picker.querySelector('[data-media-upload]');
+  const list = document.getElementById('media-list');
+
+  if (upload && list) {
+    const fileInput = upload.querySelector('input[type="file"]');
+    const status = upload.querySelector('[data-upload-status]');
+    const search = document.getElementById('media-search');
+    const empty = document.getElementById('media-empty');
+
+    const addChoice = data => {
+      const choice = document.createElement('button');
+      choice.type = 'button';
+      choice.className = 'media-item';
+      choice.dataset.image = data.id;
+      choice.dataset.name = data.name;
+      const thumb = document.createElement('img');
+      thumb.className = 'thumb';
+      thumb.src = data.url;
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      thumb.decoding = 'async';
+      const caption = document.createElement('span');
+      caption.textContent = data.name;
+      choice.append(thumb, caption);
+      list.prepend(choice);
+      if (empty) empty.hidden = true;
+      if (search) {
+        search.value = '';
+        search.dispatchEvent(new Event('input'));
       }
-      if (label) label.textContent = trigger.dataset.mediaEmpty
-        || (trigger.dataset.mediaTarget === 'site_logo' ? 'لوگویی انتخاب نشده است' : 'عکسی انتخاب نشده است');
-      const clearButton = document.querySelector(`[data-media-clear="${id}"]`);
-      if (clearButton) clearButton.hidden = true;
+      choice.click();
     };
 
-    for (const trigger of settingsTriggers) {
-      trigger.addEventListener('click', () => {
-        target = trigger;
-        photoTarget = 'media';
-        picker.showModal();
-      });
-      const clearButton = document.querySelector(`[data-media-clear="${trigger.dataset.mediaTarget}"]`);
-      clearButton?.addEventListener('click', () => reset(trigger.dataset.mediaTarget));
-    }
+    fileInput?.addEventListener('change', async () => {
+      const file = fileInput.files[0];
+      if (!file || upload.classList.contains('busy')) return;
 
-    for (const choice of picker.querySelectorAll('[data-image]')) {
-      choice.addEventListener('click', () => {
-        if (!target || photoTarget !== 'media') return;
-        const input = document.getElementById(target.dataset.mediaTarget);
-        const box = document.getElementById(target.dataset.mediaPreview);
-        const label = document.getElementById(target.dataset.mediaName);
-        if (input) input.value = choice.dataset.image;
-        if (box) box.replaceChildren(choice.firstElementChild.cloneNode(true));
-        if (label) label.textContent = choice.dataset.name;
-        const clearButton = document.querySelector(`[data-media-clear="${target.dataset.mediaTarget}"]`);
-        if (clearButton) clearButton.hidden = false;
-        picker.close();
-      });
-    }
+      upload.classList.add('busy');
+      fileInput.disabled = true;
+      status.classList.remove('error');
+      status.textContent = 'در حال بارگذاری عکس…';
+
+      try {
+        const body = new FormData();
+        body.append('photo', file);
+        const response = await fetch(upload.dataset.uploadUrl, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': upload.dataset.uploadToken,
+          },
+          body,
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(data.message || data.errors?.photo?.[0] || 'بارگذاری عکس انجام نشد.');
+        }
+
+        status.textContent = '';
+        addChoice(data);
+      } catch (error) {
+        status.textContent = error.message || 'بارگذاری عکس انجام نشد.';
+        status.classList.add('error');
+      } finally {
+        fileInput.value = '';
+        fileInput.disabled = false;
+        upload.classList.remove('busy');
+      }
+    });
   }
 }
