@@ -11,6 +11,7 @@ enum AdminSection: string
     case Images = 'images';
     case Settings = 'settings';
     case Sms = 'sms';
+    case Quality = 'quality';
 
     public function label(): string
     {
@@ -22,6 +23,7 @@ enum AdminSection: string
             self::Images => 'کتابخانهٔ عکس',
             self::Settings => 'سئو و برند',
             self::Sms => 'ارسال پیامک',
+            self::Quality => 'کنترل کیفیت',
         };
     }
 
@@ -35,6 +37,7 @@ enum AdminSection: string
             self::Images => 'عکس',
             self::Settings => 'تنظیمات',
             self::Sms => 'پیامک',
+            self::Quality => 'کنترل کیفیت',
         };
     }
 
@@ -48,12 +51,13 @@ enum AdminSection: string
             self::Images => 'image',
             self::Settings => 'search',
             self::Sms => 'chat',
+            self::Quality => 'eye',
         };
     }
 
     public function hasRecords(): bool
     {
-        return ! in_array($this, [self::Sms, self::Settings], true);
+        return ! in_array($this, [self::Sms, self::Settings, self::Quality], true);
     }
 
     public function isImages(): bool
@@ -69,6 +73,11 @@ enum AdminSection: string
     public function isSettings(): bool
     {
         return $this === self::Settings;
+    }
+
+    public function isQuality(): bool
+    {
+        return $this === self::Quality;
     }
 
     /**

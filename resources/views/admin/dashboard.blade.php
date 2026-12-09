@@ -32,7 +32,7 @@
 </head>
 <body>
   <div class="admin-shell">
-    <aside class="admin-sidebar" aria-label="پنل مدیریت">
+    <aside class="admin-sidebar" id="admin-sidebar" aria-label="پنل مدیریت">
       <div class="brand-lockup">
         <span class="admin-mark"><x-admin-icon name="brand" /></span>
         <strong>{{ $settings['site_name'] ?? 'گروه آرسام' }}</strong>
@@ -53,6 +53,9 @@
 
     <div class="admin-content">
       <header class="admin-toolbar">
+        <button class="sidebar-toggle" type="button" aria-label="باز کردن منو" aria-expanded="false" aria-controls="admin-sidebar">
+          <x-admin-icon name="menu" />
+        </button>
         <span>مدیریت کاتالوگ</span>
         <a class="toolbar-link" href="{{ route('home') }}"><x-admin-icon name="public" /><span>مشاهدهٔ کاتالوگ</span></a>
       </header>
@@ -89,6 +92,8 @@
 
         @if ($section->isSettings())
           @include('admin.partials.settings')
+        @elseif ($section->isQuality())
+          @include('admin.partials.quality')
         @elseif ($section->isSms())
           @include('admin.partials.sms')
         @else
@@ -182,7 +187,7 @@
                     </div>
                   @endif
                   <label for="photo">{{ $edit !== '' ? 'جایگزینی فایل تصویر (اختیاری)' : 'فایل تصویر' }}</label>
-                  <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-limit" @if ($edit === '') required @endif>
+                  <input id="photo" name="photo[]" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-limit" @if ($edit === '') multiple required @endif>
                   <small id="photo-limit">JPG، PNG یا WebP تا ۸ مگابایت و ۲۵ مگاپیکسل. عکس برای نمایش در کاتالوگ به WebP تبدیل می‌شود.</small>
                   <label for="label">نام عکس</label>
                   <input id="label" name="label" maxlength="120" placeholder="مثلاً یخچال دو در" value="{{ $record['label'] ?? '' }}" @if ($edit !== '') required @endif>
@@ -369,7 +374,7 @@
            data-media-upload
            data-upload-url="{{ route('admin.images.inline') }}"
            data-upload-token="{{ csrf_token() }}">
-        <input id="media-upload-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <input id="media-upload-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
         <label class="media-upload-button" for="media-upload-input"><x-admin-icon name="plus" /><span>آپلود عکس جدید</span></label>
         <p class="media-upload-status" data-upload-status role="status" aria-live="polite"></p>
       </div>
@@ -385,5 +390,6 @@
       <p id="media-empty" class="list-empty" hidden>عکسی پیدا نشد.</p>
     </dialog>
   @endif
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
 </body>
 </html>
