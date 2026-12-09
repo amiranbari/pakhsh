@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 class StoreImageRequest extends FormRequest
@@ -23,7 +24,10 @@ class StoreImageRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        $photo = $this->file('photo');
+        $isArray = is_array($photo);
+
+        $rules = [
             'record_id' => ['nullable', 'string', 'max:80', 'exists:images,id'],
             'label' => [
                 Rule::requiredIf(fn (): bool => filled($this->input('record_id'))),
@@ -31,15 +35,32 @@ class StoreImageRequest extends FormRequest
                 'string',
                 'max:120',
             ],
-            'photo' => [
+        ];
+
+        if ($isArray) {
+            $rules['photo'] = [
+                Rule::requiredIf(fn (): bool => blank($this->input('record_id'))),
+                'nullable',
+                'array',
+            ];
+            $rules['photo.*'] = [
+                'file',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:8192',
+            ];
+        } else {
+            $rules['photo'] = [
                 Rule::requiredIf(fn (): bool => blank($this->input('record_id'))),
                 'nullable',
                 'file',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
                 'max:8192',
-            ],
-        ];
+            ];
+        }
+
+        return $rules;
     }
 
     /**
@@ -49,20 +70,36 @@ class StoreImageRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                if ($validator->errors()->has('photo') || ! $this->hasFile('photo')) {
+                if ($validator->errors()->has('photo')) {
                     return;
                 }
 
-                $info = @getimagesize($this->file('photo')->getRealPath());
+                $files = $this->file('photo');
 
-                if ($info === false || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
-                    $validator->errors()->add('photo', 'یک تصویر JPG، PNG یا WebP انتخاب کنید.');
-
+                if ($files === null) {
                     return;
                 }
 
-                if ($info[0] * $info[1] > 25_000_000) {
-                    $validator->errors()->add('photo', 'اندازهٔ عکس باید حداکثر ۲۵ مگاپیکسل باشد.');
+                $files = is_array($files) ? $files : [$files];
+
+                foreach ($files as $file) {
+                    if (! $file instanceof UploadedFile) {
+                        continue;
+                    }
+
+                    $info = @getimagesize($file->getRealPath());
+
+                    if ($info === false || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
+                        $validator->errors()->add('photo', 'یک تصویر JPG، PNG یا WebP انتخاب کنید.');
+
+                        return;
+                    }
+
+                    if ($info[0] * $info[1] > 25_000_000) {
+                        $validator->errors()->add('photo', 'اندازهٔ عکس باید حداکثر ۲۵ مگاپیکسل باشد.');
+
+                        return;
+                    }
                 }
             },
         ];
@@ -82,6 +119,11 @@ class StoreImageRequest extends FormRequest
             'photo.image' => 'یک فایل تصویر معتبر انتخاب کنید.',
             'photo.mimes' => 'یک تصویر JPG، PNG یا WebP انتخاب کنید.',
             'photo.max' => 'حجم عکس باید حداکثر ۸ مگابایت باشد.',
+            'photo.array' => 'فایل‌های تصویر معتبر انتخاب کنید.',
+            'photo.*.file' => 'یک فایل تصویر معتبر انتخاب کنید.',
+            'photo.*.image' => 'یک فایل تصویر معتبر انتخاب کنید.',
+            'photo.*.mimes' => 'یک تصویر JPG، PNG یا WebP انتخاب کنید.',
+            'photo.*.max' => 'حجم عکس باید حداکثر ۸ مگابایت باشد.',
         ];
     }
 

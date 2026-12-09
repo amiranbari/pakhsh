@@ -203,47 +203,53 @@ if (uploadStatus && typeof uploadStatus.showModal === 'function') {
   window.addEventListener('pageshow', resetUpload);
   photo.addEventListener('change', () => photo.setCustomValidity(''));
   form.addEventListener('submit', async event => {
-    const file = photo.files[0];
-    if (!file) return;
+    const files = Array.from(photo.files || []);
+    if (files.length === 0) return;
     event.preventDefault();
     if (uploadStatus.open) return;
-    if (file.size > 8 * 1024 * 1024) {
-      photo.setCustomValidity('حجم عکس باید حداکثر ۸ مگابایت باشد.');
-      photo.reportValidity();
-      return;
-    }
-    submit.disabled = true;
-    uploadStatus.showModal();
-    const url = URL.createObjectURL(file);
-    try {
-      const img = new Image();
-      img.src = url;
-      await img.decode();
-      if (img.naturalWidth * img.naturalHeight > 25000000) {
-        resetUpload();
-        photo.setCustomValidity('اندازهٔ عکس باید حداکثر ۲۵ مگاپیکسل باشد.');
+    for (const file of files) {
+      if (file.size > 8 * 1024 * 1024) {
+        photo.setCustomValidity('حجم عکس باید حداکثر ۸ مگابایت باشد.');
         photo.reportValidity();
         return;
       }
-      const ratio = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
-      canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
-      if (blob?.type === 'image/webp' && blob.size && blob.size <= 8 * 1024 * 1024 &&
-          (file.type !== 'image/webp' || ratio < 1 || blob.size < file.size)) {
-        const transfer = new DataTransfer();
-        transfer.items.add(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', {type: blob.type}));
-        photo.files = transfer.files;
-      }
-    } catch {
-      // PHP validates and converts the original when browser encoding is unavailable.
-    } finally {
-      URL.revokeObjectURL(url);
     }
+    submit.disabled = true;
+    uploadStatus.showModal();
+    const transfer = new DataTransfer();
+    for (const file of files) {
+      let outFile = file;
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        if (img.naturalWidth * img.naturalHeight > 25000000) {
+          resetUpload();
+          photo.setCustomValidity('اندازهٔ عکس باید حداکثر ۲۵ مگاپیکسل باشد.');
+          photo.reportValidity();
+          return;
+        }
+        const ratio = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+        if (blob?.type === 'image/webp' && blob.size && blob.size <= 8 * 1024 * 1024 &&
+            (file.type !== 'image/webp' || ratio < 1 || blob.size < file.size)) {
+          outFile = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', {type: blob.type});
+        }
+      } catch {
+        // PHP validates and converts the original when browser encoding is unavailable.
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      transfer.items.add(outFile);
+    }
+    photo.files = transfer.files;
     title.textContent = 'در حال بارگذاری عکس';
     detail.textContent = 'تصویر ارسال و در کتابخانه ذخیره می‌شود.';
     HTMLFormElement.prototype.submit.call(form);
@@ -363,41 +369,85 @@ if (picker) {
     };
 
     fileInput?.addEventListener('change', async () => {
-      const file = fileInput.files[0];
-      if (!file || upload.classList.contains('busy')) return;
+      const files = Array.from(fileInput.files || []);
+      if (files.length === 0 || upload.classList.contains('busy')) return;
 
       upload.classList.add('busy');
       fileInput.disabled = true;
       status.classList.remove('error');
       status.textContent = 'در حال بارگذاری عکس…';
 
-      try {
-        const body = new FormData();
-        body.append('photo', file);
-        const response = await fetch(upload.dataset.uploadUrl, {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'X-CSRF-TOKEN': upload.dataset.uploadToken,
-          },
-          body,
-        });
-        const data = await response.json().catch(() => ({}));
+      let failed = 0;
 
-        if (!response.ok) {
-          throw new Error(data.message || data.errors?.photo?.[0] || 'بارگذاری عکس انجام نشد.');
+      for (const file of files) {
+        try {
+          const body = new FormData();
+          body.append('photo', file);
+          const response = await fetch(upload.dataset.uploadUrl, {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'X-CSRF-TOKEN': upload.dataset.uploadToken,
+            },
+            body,
+          });
+          const data = await response.json().catch(() => ({}));
+
+          if (!response.ok) {
+            throw new Error(data.message || data.errors?.photo?.[0] || 'بارگذاری عکس انجام نشد.');
+          }
+
+          status.textContent = '';
+          addChoice(data);
+        } catch (error) {
+          failed++;
+          status.textContent = error.message || 'بارگذاری عکس انجام نشد.';
+          status.classList.add('error');
         }
-
-        status.textContent = '';
-        addChoice(data);
-      } catch (error) {
-        status.textContent = error.message || 'بارگذاری عکس انجام نشد.';
-        status.classList.add('error');
-      } finally {
-        fileInput.value = '';
-        fileInput.disabled = false;
-        upload.classList.remove('busy');
       }
+
+      if (failed === 0) {
+        status.textContent = '';
+      }
+
+      fileInput.value = '';
+      fileInput.disabled = false;
+      upload.classList.remove('busy');
     });
   }
 }
+
+const sidebar = document.getElementById('admin-sidebar');
+const sidebarToggle = document.querySelector('.sidebar-toggle');
+const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+
+function closeSidebar() {
+  sidebar?.classList.remove('open');
+  sidebarBackdrop?.classList.remove('open');
+  if (sidebarBackdrop) sidebarBackdrop.hidden = true;
+  sidebarToggle?.setAttribute('aria-expanded', 'false');
+}
+
+function openSidebar() {
+  sidebar?.classList.add('open');
+  sidebarBackdrop?.classList.add('open');
+  if (sidebarBackdrop) sidebarBackdrop.hidden = false;
+  sidebarToggle?.setAttribute('aria-expanded', 'true');
+}
+
+sidebarToggle?.addEventListener('click', () => {
+  if (sidebar?.classList.contains('open')) closeSidebar();
+  else openSidebar();
+});
+
+sidebarBackdrop?.addEventListener('click', closeSidebar);
+
+sidebar?.querySelectorAll('a').forEach(link => {
+  link.addEventListener('click', () => {
+    if (window.matchMedia('(max-width: 760px)').matches) closeSidebar();
+  });
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeSidebar();
+});
