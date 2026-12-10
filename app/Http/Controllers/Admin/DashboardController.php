@@ -73,7 +73,10 @@ class DashboardController extends Controller
             ? (string) ($record['cover'] ?? '')
             : '';
 
+        $storageStats = $this->storageStats();
+
         return view('admin.dashboard', [
+            'storageStats' => $storageStats,
             'section' => $section,
             'state' => $state,
             'records' => $records,
@@ -118,6 +121,65 @@ class DashboardController extends Controller
             'detail' => $image->detail,
             'slot' => $image->slot,
             'rows' => $image->rows,
+        ];
+    }
+
+    /**
+     * @return array{total: int, fileCount: int, imageCount: int, largeCount: int, average: int, largest: list<array{name: string, size: int}>, status: string}
+     */
+    private function storageStats(): array
+    {
+        $directory = public_path('assets/uploads');
+        $total = 0;
+        $files = [];
+        $largeCount = 0;
+
+        if (is_dir($directory)) {
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS)
+            );
+
+            foreach ($iterator as $file) {
+                if (! $file->isFile()) {
+                    continue;
+                }
+
+                $size = $file->getSize();
+                $total += $size;
+                if ($size > 500 * 1024) {
+                    $largeCount++;
+                }
+                $files[] = [
+                    'name' => $file->getFilename(),
+                    'size' => $size,
+                ];
+            }
+        }
+
+        usort($files, static fn (array $a, array $b): int => $b['size'] <=> $a['size']);
+        $largest = array_slice($files, 0, 5);
+
+        $largestSize = $largest !== [] ? $largest[0]['size'] : 0;
+        $fileCount = count($files);
+        $imageCount = \App\Models\Image::count();
+        $average = $fileCount > 0 ? (int) round($total / $fileCount) : 0;
+
+        if ($largestSize > 500 * 1024) {
+            $status = 'برخی عکس‌ها بزرگ‌تر از ۵۰۰ کیلوبایت‌اند';
+        } elseif ($total > 5 * 1024 * 1024) {
+            $status = 'حجم کل بالاست';
+        } else {
+            $status = 'بهینه';
+        }
+
+        return [
+            'total' => $total,
+            'fileCount' => $fileCount,
+            'imageCount' => $imageCount,
+            'largeCount' => $largeCount,
+            'average' => $average,
+            'largest' => $largest,
+            'status' => $status,
         ];
     }
 

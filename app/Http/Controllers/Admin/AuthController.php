@@ -43,7 +43,28 @@ class AuthController extends Controller
         $request->session()->regenerate();
         $request->session()->put('admin_authenticated', true);
 
-        return redirect()->intended(route('admin.index'));
+        return redirect()->to($this->intendedTarget($request));
+    }
+
+    /**
+     * Resolve the page the admin asked for before signing in.
+     *
+     * Only the path is reused and it is rebuilt from the configured URL, so a
+     * stored address can never point the browser at another origin or at a
+     * plain http address, where the secure session cookie is not sent back.
+     */
+    private function intendedTarget(Request $request): string
+    {
+        $intended = (string) $request->session()->pull('url.intended', '');
+        $path = (string) parse_url($intended, PHP_URL_PATH);
+
+        if ($path === '' || $path === '/' || $path === '/admin' || $path === '/admin/login') {
+            return route('admin.index');
+        }
+
+        $query = parse_url($intended, PHP_URL_QUERY);
+
+        return url($path).(is_string($query) && $query !== '' ? '?'.$query : '');
     }
 
     public function logout(Request $request): RedirectResponse
