@@ -35,6 +35,10 @@ class ImageStorageService
 
             $existing->update(['label' => $label]);
 
+            // The catalogue state is cached, so a rename is invisible in the
+            // admin list and on the site until the cache is dropped.
+            $this->catalogue->refresh();
+
             return $existing->refresh();
         }
 
