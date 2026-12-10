@@ -91,7 +91,13 @@ class ImageStorageService
             ];
 
             $copyWebp = $extension === 'webp' && max($info[0], $info[1]) <= 1600;
-            $attributes += $this->uploadedImageVariants($source, $basePath, $info, ! $copyWebp);
+
+            // array_merge, not "+=": the variant keys already exist as null and
+            // "+=" would keep the nulls, so previews were never saved.
+            $attributes = array_merge(
+                $attributes,
+                $this->uploadedImageVariants($source, $basePath, $info, ! $copyWebp)
+            );
 
             if ($copyWebp && $photo->move($directory, basename($target)) === false) {
                 throw new \RuntimeException('Unable to store the uploaded image.');
