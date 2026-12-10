@@ -182,6 +182,44 @@ if (smsForm) {
   window.addEventListener('pageshow', () => { button.disabled = initiallyDisabled; });
 }
 
+const maxPhotoBytes = 8 * 1024 * 1024;
+
+/**
+ * Shrink a photo in the browser and convert it to WebP, so every upload
+ * travels small even when the phone photo is huge.
+ *
+ * @returns {Promise<{file?: File, error?: string}>}
+ */
+async function preparePhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    if (img.naturalWidth * img.naturalHeight > 25000000) {
+      return {error: 'اندازهٔ عکس باید حداکثر ۲۵ مگاپیکسل باشد.'};
+    }
+    const ratio = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (blob?.type === 'image/webp' && blob.size && blob.size <= maxPhotoBytes &&
+        (file.type !== 'image/webp' || ratio < 1 || blob.size < file.size)) {
+      return {file: new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', {type: blob.type})};
+    }
+    return {file};
+  } catch {
+    // PHP validates and converts the original when browser encoding is unavailable.
+    return {file};
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 const picker = document.getElementById('media-picker');
 const uploadStatus = document.getElementById('upload-status');
 let photoTarget = 'image';
@@ -207,47 +245,18 @@ if (uploadStatus && typeof uploadStatus.showModal === 'function') {
     if (files.length === 0) return;
     event.preventDefault();
     if (uploadStatus.open) return;
-    for (const file of files) {
-      if (file.size > 8 * 1024 * 1024) {
-        photo.setCustomValidity('حجم عکس باید حداکثر ۸ مگابایت باشد.');
-        photo.reportValidity();
-        return;
-      }
-    }
     submit.disabled = true;
     uploadStatus.showModal();
     const transfer = new DataTransfer();
     for (const file of files) {
-      let outFile = file;
-      const url = URL.createObjectURL(file);
-      try {
-        const img = new Image();
-        img.src = url;
-        await img.decode();
-        if (img.naturalWidth * img.naturalHeight > 25000000) {
-          resetUpload();
-          photo.setCustomValidity('اندازهٔ عکس باید حداکثر ۲۵ مگاپیکسل باشد.');
-          photo.reportValidity();
-          return;
-        }
-        const ratio = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
-        canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
-        const ctx = canvas.getContext('2d');
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
-        if (blob?.type === 'image/webp' && blob.size && blob.size <= 8 * 1024 * 1024 &&
-            (file.type !== 'image/webp' || ratio < 1 || blob.size < file.size)) {
-          outFile = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', {type: blob.type});
-        }
-      } catch {
-        // PHP validates and converts the original when browser encoding is unavailable.
-      } finally {
-        URL.revokeObjectURL(url);
+      const {file: prepared, error} = await preparePhoto(file);
+      if (error || prepared.size > maxPhotoBytes) {
+        resetUpload();
+        photo.setCustomValidity(error || 'حجم عکس بعد از تبدیل به WebP باید حداکثر ۸ مگابایت باشد.');
+        photo.reportValidity();
+        return;
       }
-      transfer.items.add(outFile);
+      transfer.items.add(prepared);
     }
     photo.files = transfer.files;
     title.textContent = 'در حال بارگذاری عکس';
@@ -381,8 +390,10 @@ if (picker) {
 
       for (const file of files) {
         try {
+          const prepared = await preparePhoto(file);
+          if (prepared.error) throw new Error(prepared.error);
           const body = new FormData();
-          body.append('photo', file);
+          body.append('photo', prepared.file ?? file);
           const response = await fetch(upload.dataset.uploadUrl, {
             method: 'POST',
             headers: {
