@@ -6,7 +6,6 @@
     $addedLabel = 'افزودن '.$section->singular();
     $addHref = route('admin.index', array_filter([
         'section' => $section->value,
-        'edit' => $edit !== '' ? $edit : null,
         'parent' => $section === AdminSection::Categories ? request()->query('parent') : null,
     ])).'#catalogue-editor';
     $recordSingular = $section->singular();
