@@ -6,7 +6,6 @@
     $addedLabel = 'افزودن '.$section->singular();
     $addHref = route('admin.index', array_filter([
         'section' => $section->value,
-        'edit' => $edit !== '' ? $edit : null,
         'parent' => $section === AdminSection::Categories ? request()->query('parent') : null,
     ])).'#catalogue-editor';
     $recordSingular = $section->singular();
@@ -378,7 +377,7 @@
         <label class="media-upload-button" for="media-upload-input"><x-admin-icon name="plus" /><span>آپلود عکس جدید</span></label>
         <p class="media-upload-status" data-upload-status role="status" aria-live="polite"></p>
       </div>
-      <small class="media-upload-hint">عکس تازه همان‌جا در کتابخانه ذخیره و انتخاب می‌شود؛ JPG، PNG یا WebP تا ۸ مگابایت.</small>
+      <small class="media-upload-hint">عکس تازه همان‌جا در کتابخانه ذخیره و انتخاب می‌شود. عکس قبل از ارسال کوچک و به WebP تبدیل می‌شود.</small>
       <div class="media-grid" id="media-list">
         @foreach ($imagesNewestFirst as $id => $image)
           <button class="media-item" type="button" data-image="{{ $id }}" data-name="{{ $image['label'] }}">
